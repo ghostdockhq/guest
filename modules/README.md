@@ -7,7 +7,7 @@ The module format, how modules are used, pinned and published:
 
 | Module | Does |
 |---|---|
-| [github-sign-in](github-sign-in/) | Installs GitHub's `gh`, signs the VM's login user in with a code on github.com, and makes `git` use it. |
+| [github-sign-in](github-sign-in/) | Installs GitHub's `gh`, signs the VM's login user in with a code on its GitHub host (github.com by default), and makes `git` use it. |
 | [claude-sign-in](claude-sign-in/) | Installs Claude Code for the login user and signs it in with a claude.ai account. |
 | [google-chrome](google-chrome/) | Installs Google Chrome from Google, once a person accepts its terms. |
 | [claude-remote-control](claude-remote-control/) | Runs `claude remote-control` in a folder as a service of the login user. |

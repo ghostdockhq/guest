@@ -1,7 +1,8 @@
 #!/bin/sh
 # Signs in with GitHub's device flow. Without prompts, gh prints a one-time code and
-# https://github.com/login/device, which the requirements loop shows as the link input, and waits
-# until the person approved it. gh stores the token in its own config, as it always does; this
+# https://<host>/login/device (the host is with.host, github.com by default, which the link input's
+# hostWith names too), which the requirements loop shows as the link input, and waits until the
+# person approved it. gh stores the token in its own config, as it always does; this
 # script writes nothing.
 set -eu
 set -- --hostname "${GHOSTDOCK_WITH_HOST:-github.com}" --web --git-protocol https

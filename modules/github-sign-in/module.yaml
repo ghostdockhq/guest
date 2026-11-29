@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
 version: 2
-release: 2.0.0
+release: 2.0.1
 title: GitHub sign-in
 description: >-
   Signs the VM's login user in to GitHub with the GitHub CLI (gh), from GitHub's own package
@@ -12,7 +12,7 @@ with:
     title: GitHub host
     description: >-
       github.com, or your GitHub Enterprise Server's host name. The sign-in link a person opens is
-      on github.com: for a GitHub Enterprise Server, a copy of this module names its host there.
+      on this host, and the VM's review shows it among the hosts the module reaches.
     default: github.com
   scopes:
     title: Extra scopes
@@ -49,7 +49,7 @@ requirements:
     interval: 3600
     check: gh auth status --hostname "$GHOSTDOCK_WITH_HOST" >/dev/null 2>&1
     apply:
-      input: { kind: link, label: Sign in to GitHub, host: github.com }
+      input: { kind: link, label: Sign in to GitHub, hostWith: host }
       run: sh "$GHOSTDOCK_MODULE_DIR/sign-in.sh"
     absent:
       check: sh "$GHOSTDOCK_MODULE_DIR/signed-out.sh"

@@ -1,11 +1,13 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
 version: 2
-release: 2.0.0
+release: 2.0.1
 title: Google Chrome
 description: >-
   Installs Google Chrome on this VM, from Google, once its terms are accepted. Ghostdock never
   holds or redistributes Chrome: each VM downloads it itself, and Chrome's own package keeps it up
-  to date. A snapshot or a clone keeps it. For amd64 VMs, the only Linux build Google publishes.
+  to date. A snapshot or a clone keeps it. For amd64 VMs, the only Linux build Google publishes: a
+  template that uses it is refused for a VM on another architecture.
+architectures: [amd64]
 touches:
   root: true
   hosts: [dl.google.com]
