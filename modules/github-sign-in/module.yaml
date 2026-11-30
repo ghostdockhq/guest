@@ -1,11 +1,13 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
 version: 2
-release: 2.0.1
+release: 2.0.2
 title: GitHub sign-in
 description: >-
   Signs the VM's login user in to GitHub with the GitHub CLI (gh), from GitHub's own package
   repository, and makes git use that sign-in. A github-token credential linked at create signs in
-  without asking. gh keeps a sign-in in its own config (~/.config/gh/hosts.yml); the module
+  without asking. Otherwise the person opens the host's device page (https://github.com/login/device)
+  and enters the code the VM shows: GitHub's device flow with gh's own app, the sign-in gh auth
+  login --web makes. gh keeps a sign-in in its own config (~/.config/gh/hosts.yml); the module
   writes no token anywhere else.
 with:
   host:
