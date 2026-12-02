@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
 version: 2
-release: 2.3.0
+release: 2.4.0
 title: Claude Remote Control
 description: >-
   Runs claude remote-control in a folder as a service of the VM's login user, so you work with
@@ -26,15 +26,15 @@ with:
     title: Claude in Chrome
     description: >-
       true to start with --chrome, so Claude can use the VM's Chrome. Needs Chrome
-      (ghostdock/google-chrome) and the Claude in Chrome extension, signed in to the same account:
-      a template that uses both makes this module wait for Chrome (dependsOn: [google-chrome] in
-      its uses entry), so Claude in Chrome is asked for once Chrome is there.
+      (ghostdock/google-chrome): this module adds the Claude in Chrome extension to it by Chrome's
+      policy, and the person signs it in to the same account. A template that uses both makes
+      this module wait for Chrome (dependsOn: [google-chrome] in its uses entry).
     default: 'false'
 uses:
   - module: ghostdock/claude-sign-in@2
 touches:
   root: true
-  hosts: [claude.ai, api.anthropic.com, chromewebstore.google.com]
+  hosts: [claude.ai, api.anthropic.com, chromewebstore.google.com, clients2.google.com]
 requirements:
   - id: folder
     title: The folder exists
@@ -92,18 +92,29 @@ requirements:
     file:
       path: ~/.claude/rules/ghostdock-remote-control.md
       from: rules/remote-control.md
+  - id: chrome-extension-policy
+    title: Claude in Chrome added to Chrome
+    description: >-
+      Only with chrome true. Ghostdock adds the Claude in Chrome extension to the VM's Chrome by
+      Chrome's enterprise policy (ExtensionSettings, normal_installed, from the Chrome Web Store's
+      update service): no Web Store visit and no Chrome sign-in. Chrome installs it the next time
+      it starts. It can be turned off in Chrome, not removed.
+    user: root
+    check: sh "$GHOSTDOCK_MODULE_DIR/chrome-policy.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/chrome-policy.sh" install
   - id: chrome-extension
     title: Claude in Chrome
     description: >-
-      Only with chrome true. On the VM's desktop, open Chrome, add Claude in Chrome from its
-      Chrome Web Store page and sign it in with the same claude.ai account. Done once the
+      Only with chrome true. On the VM's desktop, open Chrome: Claude in Chrome is already added.
+      Sign it in with the same claude.ai account (its icon in Chrome's toolbar). Done once the
       extension is in the VM's Chrome.
-    dependsOn: [claude-sign-in]
+    dependsOn: [claude-sign-in, chrome-extension-policy]
     check: sh "$GHOSTDOCK_MODULE_DIR/chrome-extension.sh"
     apply:
       input:
         kind: link
-        label: Add Claude in Chrome in the VM's Chrome
+        label: Open Chrome on the VM's desktop and sign in to Claude in Chrome
         url: https://chromewebstore.google.com/detail/fcoeoabgfenejglbffodgkkbkcdhcgfn
   - id: service
     title: Remote Control running
