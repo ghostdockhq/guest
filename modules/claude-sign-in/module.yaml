@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
 version: 2
-release: 2.1.0
+release: 2.2.0
 title: Claude sign-in
 description: >-
   Installs Claude Code for the VM's login user and signs it in with a claude.ai account. Remote
@@ -19,6 +19,17 @@ requirements:
     check: test -x "$HOME/.local/bin/claude"
     apply:
       run: curl -fsSL https://claude.ai/install.sh | bash
+  - id: on-path
+    title: claude in every terminal
+    description: >-
+      Claude Code installs to ~/.local/bin, which a login adds to PATH only when the folder was
+      there already, so a terminal on the VM's desktop or over SSH did not find claude. This adds
+      ~/.local/bin to PATH in ~/.bashrc, once, as Claude Code's installer recommends: a new
+      terminal finds claude. A line you change there stays yours.
+    dependsOn: [installed]
+    check: sh "$GHOSTDOCK_MODULE_DIR/on-path.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/on-path.sh" add
   - id: signed-in
     title: Signed in to Claude
     dependsOn: [installed]
