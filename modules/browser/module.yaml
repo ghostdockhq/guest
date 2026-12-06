@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v2.json
+version: 2
+release: 1.0.0
+title: Browser for agents
+description: >-
+  Gives agents on the VM a browser they drive with playwright-cli (Microsoft's Playwright CLI for
+  coding agents, pinned): Playwright's Chromium, the playwright-cli command for every user, and
+  the skills that teach Claude Code to use it. On a desktop the browser opens on the desktop, so
+  a person watches it in the Desktop tab and can take over; without one it runs headless. It
+  keeps one profile in ~/.config/ghostdock-browser/profile, so a site someone signed in to stays
+  signed in. Nothing to sign in to and no extension. Node.js comes from Ubuntu's packages.
+touches:
+  root: true
+  hosts: [registry.npmjs.org, cdn.playwright.dev]
+requirements:
+  - id: node
+    title: Node.js
+    user: root
+    check: sh "$GHOSTDOCK_MODULE_DIR/node.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/node.sh" install
+  - id: cli
+    title: playwright-cli
+    dependsOn: [node]
+    check: sh "$GHOSTDOCK_MODULE_DIR/cli.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/cli.sh" install
+  - id: system-libraries
+    title: The browser's system libraries
+    user: root
+    dependsOn: [cli]
+    check: sh "$GHOSTDOCK_MODULE_DIR/deps.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/deps.sh" install
+  - id: chromium
+    title: Playwright's Chromium
+    dependsOn: [cli]
+    timeout: 900
+    check: sh "$GHOSTDOCK_MODULE_DIR/chromium.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/chromium.sh" install
+  - id: command
+    title: playwright-cli for every user
+    description: >-
+      /usr/local/bin/playwright-cli, which opens the browser on the desktop when there is one
+      (headless otherwise) with the VM's one profile, then runs the login user's playwright-cli.
+    user: root
+    dependsOn: [cli]
+    check: sh "$GHOSTDOCK_MODULE_DIR/command.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/command.sh" install
+  - id: settings
+    title: The browser's settings
+    check: sh "$GHOSTDOCK_MODULE_DIR/settings.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/settings.sh" write
+  - id: skills
+    title: Claude Code knows the browser
+    description: >-
+      playwright-cli's own skill in ~/.claude/skills/playwright-cli, and Ghostdock's, which says
+      the browser is on the desktop for the person to watch and that sign-ins stay.
+    dependsOn: [cli]
+    check: test -f "$HOME/.claude/skills/playwright-cli/SKILL.md"
+    apply:
+      run: cd "$HOME" && "$HOME/.local/lib/ghostdock-browser/node_modules/.bin/playwright-cli" install --skills --global
+  - id: skill
+    title: Ghostdock's browser skill
+    file:
+      path: ~/.claude/skills/ghostdock-browser/SKILL.md
+      from: skills/ghostdock-browser.md
