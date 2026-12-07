@@ -65,8 +65,7 @@ RUN /usr/lib/systemd/systemd-update-done
 # ghostdock.setting.workKeepsAwakeMinutes: a desktop's work alone (a video
 # for nobody) keeps it awake four hours after the last input; a server's
 # default is unlimited (https://docs.ghostdock.ai/vms/sleep).
-LABEL ghostdock.labels.format="2" \
-      ghostdock.url.desktop.port="${DESKTOP_PORT}" \
+LABEL ghostdock.url.desktop.port="${DESKTOP_PORT}" \
       ghostdock.url.desktop.title="Desktop" \
       ghostdock.setting.workKeepsAwakeMinutes="240" \
       ghostdock.edition="Desktop" \

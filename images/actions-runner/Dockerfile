@@ -90,8 +90,7 @@ RUN /usr/lib/systemd/systemd-update-done
 # runner's single-use registration, which the runner scale set sets for each job. Optional, and
 # said so: a declared value is asked unless it is optional. A Server of this image without it
 # is a plain Server, and the image's validation creates one.
-LABEL ghostdock.labels.format="2" \
-      ghostdock.env.ACTIONS_RUNNER_INPUT_JITCONFIG.kind="secret" \
+LABEL ghostdock.env.ACTIONS_RUNNER_INPUT_JITCONFIG.kind="secret" \
       ghostdock.env.ACTIONS_RUNNER_INPUT_JITCONFIG.optional="true" \
       ghostdock.env.ACTIONS_RUNNER_INPUT_JITCONFIG.title="Single-use runner registration" \
       ghostdock.env.ACTIONS_RUNNER_INPUT_JITCONFIG.description="Set by the runner scale set for each job; not meant to be entered by hand."
