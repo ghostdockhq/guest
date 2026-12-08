@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 2.0.2
+release: 2.0.3
 title: Google Chrome
 description: >-
   Installs Google Chrome on this VM, from Google, once its terms are accepted. Ghostdock never

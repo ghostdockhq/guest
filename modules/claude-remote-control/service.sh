@@ -24,13 +24,6 @@ render() {
     return 1
     ;;
   esac
-  case ${GHOSTDOCK_WITH_CHROME:-false} in
-  true | false) ;;
-  *)
-    echo "chrome must be true or false" >&2
-    return 1
-    ;;
-  esac
   if [ "$(printf '%s' "$folder" | tr -d '[:cntrl:]%\\')" != "$folder" ]; then
     echo "The folder may not hold a line break, a control character, % or \\: $folder" >&2
     return 1
@@ -47,7 +40,6 @@ User=$user
 WorkingDirectory=$folder
 Environment=HOME=$home
 Environment=CLAUDE_REMOTE_CONTROL_PERMISSION_MODE=${GHOSTDOCK_WITH_PERMISSION_MODE:-default}
-Environment=CLAUDE_REMOTE_CONTROL_CHROME=${GHOSTDOCK_WITH_CHROME:-false}
 ExecStart=$lib/run.sh
 Restart=always
 RestartSec=10

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 1.0.1
+release: 1.0.2
 title: Browser for agents
 description: >-
   Gives agents on the VM a browser they drive with playwright-cli (Microsoft's Playwright CLI for

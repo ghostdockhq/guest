@@ -8,19 +8,4 @@
 set -u
 PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 set -- --spawn same-dir --permission-mode "${CLAUDE_REMOTE_CONTROL_PERMISSION_MODE:-default}"
-if [ "${CLAUDE_REMOTE_CONTROL_CHROME:-false}" = true ]; then
-  set -- "$@" --chrome
-  # Claude in Chrome uses the Chrome on the VM's desktop: its display, and the login user's
-  # session bus when the desktop runs as this user (/etc/ghostdock/desktop.env on a desktop).
-  if [ -r /etc/ghostdock/desktop.env ]; then
-    DISPLAY=$(sed -n 's/^DISPLAY=//p' /etc/ghostdock/desktop.env)
-    XAUTHORITY=$(sed -n 's/^XAUTHORITY=//p' /etc/ghostdock/desktop.env)
-    export DISPLAY XAUTHORITY
-    runtime=/run/user/$(id -u)
-    if [ -d "$runtime" ]; then
-      export XDG_RUNTIME_DIR="$runtime"
-      [ -S "$runtime/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
-    fi
-  fi
-fi
 exec python3 "$(dirname "$0")/serve.py" "$@"
