@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 2.0.4
+release: 2.0.5
 title: GitHub sign-in
 description: >-
   Signs the VM's login user in to GitHub with the GitHub CLI (gh), from GitHub's own package
