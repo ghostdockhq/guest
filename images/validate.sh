@@ -72,7 +72,7 @@ for attempt in $(seq 10); do
 		--system "$ref" \
 		--display-name "$name" \
 		--resources "$resources" \
-		--environment '{"local":[{"name":"VM_VALIDATE_PROBE","value":"ok","kind":"variable"}]}' \
+		--environment '{"local":[{"name":"VM_VALIDATE_PROBE","value":"ok","secret":false}]}' \
 		--auto-delete-days 1 \
 		${provider[@]+"${provider[@]}"} 2>"$run_detail"); then
 		break
