@@ -1,15 +1,17 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 1.0.0
+release: 1.1.0
 title: Claude self-hosted runner
 description: >-
   Runs Claude Code's self-hosted runner as a service of the VM's login user, so your claude.ai
-  organization's Claude Code cloud sessions (claude.ai/code, the Claude app) run on this VM when
-  people pick its environment. It starts again after every boot, and after each person's sessions,
-  with an empty checkout folder. It asks for the environment's
-  key, which only a person enters and which reaches the runner as a systemd credential, never as
-  an environment variable or a file on the disk. A running session counts as use of the VM, and
-  the VM does not go to sleep by itself: a sleeping runner picks up no session. Needs no claude.ai
-  sign-in on the VM; repositories are cloned with the login user's git sign-in.
+  organization's Claude Code cloud sessions run on this VM when people pick its environment. It
+  starts again after every boot, and after each person's sessions, with an empty checkout folder.
+  Its environment key, which only a person enters, reaches it as a systemd credential only. A
+  running session counts as use, and the VM does not go to sleep by itself: a sleeping runner
+  picks up no session. Repositories are cloned with the login user's git sign-in. A session with
+  no message for 30 minutes (release-idle-minutes) gives its slot back and comes back on the next
+  message, with its commits pushed and without what it had not committed. Once a session no longer
+  runs here, root removes the Docker Compose stacks it started in its checkout (volumes stay) and
+  what they left there.
 with:
   capacity:
     title: Sessions at once
@@ -17,6 +19,14 @@ with:
       How many sessions the runner runs at the same time, 1 to 16. Each is a Claude Code process
       and whatever it builds: give the VM memory for each.
     default: "1"
+  release-idle-minutes:
+    title: Release idle sessions after
+    description: >-
+      Minutes without a message from its person after which a session gives its slot back, 0 to
+      10080; 0 never does. A released session waits on claude.ai and comes back on the person's
+      next message, in a new checkout: its commits are pushed first, changes it had not committed
+      are lost.
+    default: "30"
 settings:
   # The runner asks Anthropic for work; nothing wakes a sleeping VM when a session is queued.
   idleStopMinutes: -1
@@ -48,7 +58,9 @@ requirements:
     title: Self-hosted runner running
     description: >-
       The service claude-self-hosted-runner, as the login user, with its checkouts in
-      /var/lib/claude-runner. Its status page (/healthz, /metrics) answers on 127.0.0.1:8080 only.
+      /var/lib/claude-runner. Its status page (/healthz, /metrics) answers on 127.0.0.1:18080 only.
+      Beside it, the timer claude-self-hosted-runner-reap cleans up after sessions that no longer
+      run here, once a minute, as root.
     user: root
     dependsOn: [installed, environment-key]
     interval: 60

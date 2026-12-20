@@ -8,6 +8,13 @@
 # each start empties the checkout folder first, so no owner finds another's code, and
 # --remove-session-state removes each session's own files when it ends.
 #
+# A session with no message from its person for CLAUDE_RUNNER_RELEASE_IDLE_MINUTES gives its slot
+# back (0: never): it waits on claude.ai and comes back on the person's next message. The runner
+# deletes its checkout then, so its commits are pushed first (--push-outcome-on-release); changes
+# it had not committed are lost. Unlike Claude Code's own idle limit, the flag releases sessions
+# whose checkout is not clean too: otherwise one forgotten edit holds a slot until someone archives
+# the session.
+#
 # Beside it, once a minute: while the runner has a session, that is use of the VM for 5 minutes
 # (ghostdock-step busy), so the VM does not go to sleep under a session.
 set -u
@@ -35,10 +42,18 @@ report_use() {
 }
 report_use &
 
+release_idle=${CLAUDE_RUNNER_RELEASE_IDLE_MINUTES:-30}
+if [ "$release_idle" -gt 0 ]; then
+  set -- --release-idle-session-min "$release_idle" --push-outcome-on-release
+else
+  set --
+fi
+
 exec claude self-hosted-runner \
   --environment-secret-file "${CREDENTIALS_DIRECTORY:?no credentials from systemd}/CLAUDE_RUNNER_ENVIRONMENT_KEY" \
   --base-dir "$base" \
   --capacity "${CLAUDE_RUNNER_CAPACITY:-1}" \
   --remove-session-state \
   --health-host 127.0.0.1 \
-  --health-port "$health_port"
+  --health-port "$health_port" \
+  "$@"

@@ -4,6 +4,8 @@
 # stops cleanly at shutdown. The environment key reaches it only as a systemd credential
 # (ImportCredential): Ghostdock writes it to /run/credstore, in memory, and the runner reads its
 # own copy. Its actions:
+#   unit           prints the unit this module writes, from its with values
+#   reap-units     prints the cleanup's service and timer
 #   check          the unit and its script are what this module writes, the service is enabled
 #                  and running, and it runs with the key Ghostdock holds now
 #   install        writes them, then enables and (re)starts the service
@@ -12,6 +14,11 @@
 set -eu
 name=claude-self-hosted-runner
 unit=/etc/systemd/system/$name.service
+# Root's cleanup after sessions that no longer run here (reap.sh): their Docker stacks and what
+# those left in their checkouts, which the runner, as the login user, cannot delete.
+reap=$name-reap
+reap_unit=/etc/systemd/system/$reap.service
+reap_timer=/etc/systemd/system/$reap.timer
 lib=/usr/local/lib/ghostdock/$name
 base=/var/lib/claude-runner
 # What the running service was started with: in /run, so it follows the boot, as the service does.
@@ -30,6 +37,14 @@ render() {
     return 1
     ;;
   esac
+  release_idle=${GHOSTDOCK_WITH_RELEASE_IDLE_MINUTES:-30}
+  case $release_idle in
+  0 | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | 100[0-7][0-9] | 10080) ;;
+  *)
+    echo "release-idle-minutes must be a whole number from 0 to 10080, not $release_idle" >&2
+    return 1
+    ;;
+  esac
   cat <<EOF
 # Written by the Ghostdock module ghostdock/claude-self-hosted-runner.
 [Unit]
@@ -42,6 +57,7 @@ User=$user
 WorkingDirectory=$base
 Environment=HOME=$home
 Environment=CLAUDE_RUNNER_CAPACITY=$capacity
+Environment=CLAUDE_RUNNER_RELEASE_IDLE_MINUTES=$release_idle
 Environment=CLAUDE_RUNNER_BASE_DIR=$base
 ImportCredential=$key
 ExecStart=$lib/run.sh
@@ -54,6 +70,34 @@ TasksMax=4096
 
 [Install]
 WantedBy=multi-user.target
+EOF
+}
+
+render_reap_service() {
+  cat <<EOF
+# Written by the Ghostdock module ghostdock/claude-self-hosted-runner.
+[Unit]
+Description=Clean up after Claude self-hosted runner sessions that no longer run here
+
+[Service]
+Type=oneshot
+ExecStart=$lib/reap.sh $base
+EOF
+}
+
+render_reap_timer() {
+  cat <<EOF
+# Written by the Ghostdock module ghostdock/claude-self-hosted-runner.
+[Unit]
+Description=Clean up after Claude self-hosted runner sessions once a minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
 EOF
 }
 
@@ -70,6 +114,13 @@ key_digest() {
 }
 
 case $action in
+unit)
+  render
+  ;;
+reap-units)
+  render_reap_service
+  render_reap_timer
+  ;;
 check)
   if ! digest=$(key_digest); then
     echo "The environment key has not reached the VM yet: enter it in the VM's setup" >&2
@@ -77,6 +128,10 @@ check)
   fi
   render | cmp -s - "$unit"
   cmp -s "$GHOSTDOCK_MODULE_DIR/run.sh" "$lib/run.sh"
+  cmp -s "$GHOSTDOCK_MODULE_DIR/reap.sh" "$lib/reap.sh"
+  render_reap_service | cmp -s - "$reap_unit"
+  render_reap_timer | cmp -s - "$reap_timer"
+  systemctl is-active --quiet "$reap.timer"
   systemctl is-enabled --quiet "$name"
   if ! systemctl is-active --quiet "$name"; then
     # Why it stopped, in the runner's words: a key Anthropic refused says so here.
@@ -96,20 +151,27 @@ install)
   install -d -m 0755 -o "$GHOSTDOCK_LOGIN_USER" -g "$GHOSTDOCK_LOGIN_USER" "$base"
   install -d -m 0755 "$lib"
   install -m 0755 "$GHOSTDOCK_MODULE_DIR/run.sh" "$lib/run.sh"
+  install -m 0755 "$GHOSTDOCK_MODULE_DIR/reap.sh" "$lib/reap.sh"
+  render_reap_service >"$reap_unit"
+  render_reap_timer >"$reap_timer"
   printf '%s\n' "$rendered" >"$unit.tmp"
   mv "$unit.tmp" "$unit"
   systemctl daemon-reload
   systemctl enable "$name"
   systemctl restart "$name"
+  systemctl enable --now "$reap.timer"
   install -d -m 0700 "$state"
   printf '%s\n' "$digest" >"$state/key.sha256"
   ;;
 check-removed)
-  [ ! -e "$unit" ] && [ ! -e "$lib" ] && [ ! -e "$base" ]
+  [ ! -e "$unit" ] && [ ! -e "$reap_unit" ] && [ ! -e "$reap_timer" ] && [ ! -e "$lib" ] &&
+    [ ! -e "$base" ]
   ;;
 remove)
-  systemctl disable --now "$name" 2>/dev/null || true
-  rm -rf "$unit" "$lib" "$base" "$state"
+  systemctl disable --now "$name" "$reap.timer" 2>/dev/null || true
+  # What the sessions started goes with them: a last cleanup, before the units go.
+  if [ -x "$lib/reap.sh" ]; then "$lib/reap.sh" "$base" || true; fi
+  rm -rf "$unit" "$reap_unit" "$reap_timer" "$lib" "$base" "$state"
   systemctl daemon-reload
   ;;
 *)
