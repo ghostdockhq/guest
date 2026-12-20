@@ -7,5 +7,5 @@
 # answers the one-time "Enable Remote Control?" and waits out a login claude.ai refused.
 set -u
 PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
-set -- --spawn same-dir --permission-mode "${CLAUDE_REMOTE_CONTROL_PERMISSION_MODE:-default}"
+set -- --spawn same-dir --permission-mode "${CLAUDE_REMOTE_CONTROL_PERMISSION_MODE:-auto}"
 exec python3 "$(dirname "$0")/serve.py" "$@"

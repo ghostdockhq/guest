@@ -17,7 +17,7 @@ render() {
   folder=$(sh "$GHOSTDOCK_MODULE_DIR/folder.sh") || return 1
   # What goes into the unit file: a known permission mode, and a folder systemd reads as written
   # (no line break, no % specifier, no control character).
-  case ${GHOSTDOCK_WITH_PERMISSION_MODE:-default} in
+  case ${GHOSTDOCK_WITH_PERMISSION_MODE:-auto} in
   default | acceptEdits | plan | auto | dontAsk | bypassPermissions) ;;
   *)
     echo "permission-mode must be default, acceptEdits, plan, auto, dontAsk or bypassPermissions, not ${GHOSTDOCK_WITH_PERMISSION_MODE:-}" >&2
@@ -39,7 +39,7 @@ Wants=network-online.target
 User=$user
 WorkingDirectory=$folder
 Environment=HOME=$home
-Environment=CLAUDE_REMOTE_CONTROL_PERMISSION_MODE=${GHOSTDOCK_WITH_PERMISSION_MODE:-default}
+Environment=CLAUDE_REMOTE_CONTROL_PERMISSION_MODE=${GHOSTDOCK_WITH_PERMISSION_MODE:-auto}
 ExecStart=$lib/run.sh
 Restart=always
 RestartSec=10

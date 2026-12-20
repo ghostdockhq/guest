@@ -7,16 +7,21 @@
 #                         ghostdock-step busy: a prompt, and every tool Claude runs for it, is use
 #                         of the VM for 15 minutes (https://docs.ghostdock.ai/vms/sleep), so it does not go to sleep
 #                         under a session that works. A hook that fails does nothing.
+#   check-allow, allow    ~/.claude/settings.json permissions.allow holds every rule of the with
+#                         value allow (comma-separated): a tool on it runs without the auto-mode
+#                         classifier or a question. Added, never removed: the user's own rules stay.
 # Each file is rewritten whole through a temporary file, keeping everything else in it.
 set -eu
 folder=$(sh "$GHOSTDOCK_MODULE_DIR/folder.sh")
-action=${1:?check-trust, trust, check-bypass, bypass, check-hooks or hooks}
+action=${1:?check-trust, trust, check-bypass, bypass, check-hooks, hooks, check-allow or allow}
 case $action in
 check-bypass | bypass)
-  [ "${GHOSTDOCK_WITH_PERMISSION_MODE:-default}" = bypassPermissions ] || exit 0
+  [ "${GHOSTDOCK_WITH_PERMISSION_MODE:-auto}" = bypassPermissions ] || exit 0
   ;;
 esac
-FOLDER=$folder python3 - "$action" <<'EOF'
+# Unset only outside the requirements loop, which passes the module's default.
+ALLOW=${GHOSTDOCK_WITH_ALLOW-Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Skill,Agent,mcp__claude-code-remote} \
+  FOLDER=$folder python3 - "$action" <<'EOF'
 import json, os, shlex, sys, tempfile
 
 action = sys.argv[1]
@@ -49,6 +54,21 @@ def has_hook(event):
     return False
 
 
+# The allow rules asked for: comma-separated, blanks around them ignored, none when empty.
+allow = [rule.strip() for rule in os.environ.get("ALLOW", "").split(",") if rule.strip()]
+for rule in allow:
+    if any(c in rule for c in "\n\r\t") or len(rule) > 200:
+        print("allow: not a permission rule: " + repr(rule), file=sys.stderr)
+        sys.exit(2)
+
+
+def missing_allow():
+    have = data.get("permissions", {}).get("allow", [])
+    return [rule for rule in allow if rule not in have]
+
+
+if action == "check-allow":
+    sys.exit(0 if not missing_allow() else 1)
 if action == "check-trust":
     project = data.get("projects", {}).get(os.environ["FOLDER"], {})
     sys.exit(0 if project.get("hasTrustDialogAccepted") is True else 1)
@@ -75,6 +95,9 @@ elif action == "hooks":
         if event == "PreToolUse":
             item = {"matcher": "*", **item}
         hooks[event] = kept + [item]
+elif action == "allow":
+    permissions = data.setdefault("permissions", {})
+    permissions["allow"] = permissions.get("allow", []) + missing_allow()
 else:
     data["skipDangerousModePermissionPrompt"] = True
 os.makedirs(os.path.dirname(path), exist_ok=True)

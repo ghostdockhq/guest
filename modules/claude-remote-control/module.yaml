@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 3.0.0
+release: 3.1.0
 title: Claude Remote Control
 description: >-
   Runs claude remote-control in a folder as a service of the VM's login user, so you work with
@@ -8,7 +8,9 @@ description: >-
   Remote Control's one-time "Enable Remote Control?" for the login user, keeps a git checkout in
   the folder healthy after a power-off, waits for a new sign-in when claude.ai refuses the
   login, and gives Claude Code a rule to put files for you inside the folder, where Remote
-  Control's file viewer opens them. Signs in with ghostdock/claude-sign-in.
+  Control's file viewer opens them. Runs Claude Code in auto mode by default, so nobody is asked
+  and a session can start other sessions; the tools of its allow list skip the auto-mode check.
+  Signs in with ghostdock/claude-sign-in.
 with:
   folder:
     title: Folder
@@ -18,9 +20,20 @@ with:
   permission-mode:
     title: Permission mode
     description: >-
-      Claude Code's --permission-mode: default, acceptEdits, plan or bypassPermissions.
-      bypassPermissions runs every tool without asking.
-    default: default
+      Claude Code's --permission-mode: auto, default, acceptEdits, plan, dontAsk or
+      bypassPermissions. auto asks nobody: a tool on the allow list runs, any other is checked by
+      Claude Code's classifier, and a session in auto can start other sessions. default asks
+      before each tool, which no one can answer on a VM without a terminal. bypassPermissions runs
+      every tool without asking, but claude.ai records no mode for it, so it cannot start other
+      sessions.
+    default: auto
+  allow:
+    title: Tools allowed without a check
+    description: >-
+      Permission rules, comma-separated, added to the login user's ~/.claude/settings.json
+      permissions.allow (rules already there stay): such a tool runs without the auto-mode
+      classifier. mcp__<server> covers every tool of that MCP server. Empty adds none.
+    default: Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Skill,Agent,mcp__claude-code-remote
 uses:
   - module: ghostdock/claude-sign-in@2
 touches:
@@ -83,10 +96,19 @@ requirements:
     file:
       path: ~/.claude/rules/ghostdock-remote-control.md
       from: rules/remote-control.md
+  - id: allow-rules
+    title: Claude Code may use its tools without asking
+    description: >-
+      The with value allow, added to permissions.allow in ~/.claude/settings.json: a tool on it
+      runs in auto mode without the classifier. Rules you add stay; none is removed.
+    dependsOn: [claude-sign-in]
+    check: sh "$GHOSTDOCK_MODULE_DIR/settings.sh" check-allow
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/settings.sh" allow
   - id: service
     title: Remote Control running
     user: root
-    dependsOn: [folder-trusted, bypass-prompt, use-hooks]
+    dependsOn: [folder-trusted, bypass-prompt, use-hooks, allow-rules]
     interval: 60
     check: sh "$GHOSTDOCK_MODULE_DIR/service.sh" check
     apply:
