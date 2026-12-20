@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
+release: 1.0.0
+title: Claude self-hosted runner
+description: >-
+  Runs Claude Code's self-hosted runner as a service of the VM's login user, so your claude.ai
+  organization's Claude Code cloud sessions (claude.ai/code, the Claude app) run on this VM when
+  people pick its environment. It starts again after every boot, and after each person's sessions,
+  with an empty checkout folder. It asks for the environment's
+  key, which only a person enters and which reaches the runner as a systemd credential, never as
+  an environment variable or a file on the disk. A running session counts as use of the VM, and
+  the VM does not go to sleep by itself: a sleeping runner picks up no session. Needs no claude.ai
+  sign-in on the VM; repositories are cloned with the login user's git sign-in.
+with:
+  capacity:
+    title: Sessions at once
+    description: >-
+      How many sessions the runner runs at the same time, 1 to 16. Each is a Claude Code process
+      and whatever it builds: give the VM memory for each.
+    default: "1"
+settings:
+  # The runner asks Anthropic for work; nothing wakes a sleeping VM when a session is queued.
+  idleStopMinutes: -1
+  lifecycle: keep
+touches:
+  root: true
+  hosts: [claude.ai, api.anthropic.com, storage.googleapis.com]
+requirements:
+  - id: installed
+    title: Claude Code with the self-hosted runner
+    description: >-
+      Installs Claude Code for the login user, or updates one that has no self-hosted-runner
+      command yet (it came with Claude Code 2.1.352).
+    check: test -x "$HOME/.local/bin/claude" && "$HOME/.local/bin/claude" self-hosted-runner --help >/dev/null 2>&1
+    apply:
+      run: curl -fsSL https://claude.ai/install.sh | bash
+  - id: environment-key
+    title: Environment key
+    description: >-
+      A claude.ai Owner makes it at claude.ai/admin-settings/cloud-environments (Allow self-hosted
+      environments, then New, then Copy environment key). It is shown once and ends after 365
+      days. Entered in Ghostdock's own field only, never through an agent; it reaches the runner
+      as a systemd credential. A new key restarts the runner.
+    value:
+      name: CLAUDE_RUNNER_ENVIRONMENT_KEY
+      secret: true
+      as: credential
+  - id: service
+    title: Self-hosted runner running
+    description: >-
+      The service claude-self-hosted-runner, as the login user, with its checkouts in
+      /var/lib/claude-runner. Its status page (/healthz, /metrics) answers on 127.0.0.1:8080 only.
+    user: root
+    dependsOn: [installed, environment-key]
+    interval: 60
+    check: sh "$GHOSTDOCK_MODULE_DIR/service.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/service.sh" install
+    absent:
+      check: sh "$GHOSTDOCK_MODULE_DIR/service.sh" check-removed
+      apply:
+        run: sh "$GHOSTDOCK_MODULE_DIR/service.sh" remove
+      # Only a unit and its files on the VM: deleting the VM undoes it.
+      outside: false

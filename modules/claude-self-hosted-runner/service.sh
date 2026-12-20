@@ -1,0 +1,119 @@
+#!/bin/sh
+# The systemd service that runs Claude Code's self-hosted runner as the login user. A system unit
+# with User= rather than a user unit: it starts at boot without a login session or lingering, and
+# stops cleanly at shutdown. The environment key reaches it only as a systemd credential
+# (ImportCredential): Ghostdock writes it to /run/credstore, in memory, and the runner reads its
+# own copy. Its actions:
+#   check          the unit and its script are what this module writes, the service is enabled
+#                  and running, and it runs with the key Ghostdock holds now
+#   install        writes them, then enables and (re)starts the service
+#   check-removed  none of it is left
+#   remove         stops and disables the service, and deletes it and its checkouts
+set -eu
+name=claude-self-hosted-runner
+unit=/etc/systemd/system/$name.service
+lib=/usr/local/lib/ghostdock/$name
+base=/var/lib/claude-runner
+# What the running service was started with: in /run, so it follows the boot, as the service does.
+state=/run/ghostdock-$name
+key=CLAUDE_RUNNER_ENVIRONMENT_KEY
+action=${1:?check, install, check-removed or remove}
+
+render() {
+  user=${GHOSTDOCK_LOGIN_USER:?the login user is not known}
+  home=$(getent passwd "$user" | cut -d: -f6)
+  capacity=${GHOSTDOCK_WITH_CAPACITY:-1}
+  case $capacity in
+  [1-9] | 1[0-6]) ;;
+  *)
+    echo "capacity must be a whole number from 1 to 16, not $capacity" >&2
+    return 1
+    ;;
+  esac
+  cat <<EOF
+# Written by the Ghostdock module ghostdock/claude-self-hosted-runner.
+[Unit]
+Description=Claude Code self-hosted runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$user
+WorkingDirectory=$base
+Environment=HOME=$home
+Environment=CLAUDE_RUNNER_CAPACITY=$capacity
+Environment=CLAUDE_RUNNER_BASE_DIR=$base
+ImportCredential=$key
+ExecStart=$lib/run.sh
+Restart=always
+RestartSec=10
+# The runner drains its sessions on SIGTERM and asks for 80 seconds to do it.
+KillMode=mixed
+TimeoutStopSec=120
+TasksMax=4096
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# The digest of the key the service gets now; nothing when none has reached the VM. systemd looks
+# in /etc/credstore first (a key a person put there for good), then where Ghostdock writes it.
+key_digest() {
+  for dir in /etc/credstore /run/credstore; do
+    if [ -r "$dir/$key" ]; then
+      sha256sum "$dir/$key" | cut -d' ' -f1
+      return 0
+    fi
+  done
+  return 1
+}
+
+case $action in
+check)
+  if ! digest=$(key_digest); then
+    echo "The environment key has not reached the VM yet: enter it in the VM's setup" >&2
+    exit 1
+  fi
+  render | cmp -s - "$unit"
+  cmp -s "$GHOSTDOCK_MODULE_DIR/run.sh" "$lib/run.sh"
+  systemctl is-enabled --quiet "$name"
+  if ! systemctl is-active --quiet "$name"; then
+    # Why it stopped, in the runner's words: a key Anthropic refused says so here.
+    journalctl -u "$name" -n 100 --no-pager -o cat | grep -F '[runner:fatal]' | tail -n 1 |
+      sed 's/^.*\[runner:fatal\] *//' | cut -c1-300 >&2
+    exit 1
+  fi
+  # A new key restarts the runner: a running one keeps the copy it started with.
+  [ "$(cat "$state/key.sha256" 2>/dev/null)" = "$digest" ]
+  ;;
+install)
+  rendered=$(render) || exit 1
+  if ! digest=$(key_digest); then
+    echo "The environment key has not reached the VM yet: enter it in the VM's setup" >&2
+    exit 1
+  fi
+  install -d -m 0755 -o "$GHOSTDOCK_LOGIN_USER" -g "$GHOSTDOCK_LOGIN_USER" "$base"
+  install -d -m 0755 "$lib"
+  install -m 0755 "$GHOSTDOCK_MODULE_DIR/run.sh" "$lib/run.sh"
+  printf '%s\n' "$rendered" >"$unit.tmp"
+  mv "$unit.tmp" "$unit"
+  systemctl daemon-reload
+  systemctl enable "$name"
+  systemctl restart "$name"
+  install -d -m 0700 "$state"
+  printf '%s\n' "$digest" >"$state/key.sha256"
+  ;;
+check-removed)
+  [ ! -e "$unit" ] && [ ! -e "$lib" ] && [ ! -e "$base" ]
+  ;;
+remove)
+  systemctl disable --now "$name" 2>/dev/null || true
+  rm -rf "$unit" "$lib" "$base" "$state"
+  systemctl daemon-reload
+  ;;
+*)
+  echo "unknown action $action" >&2
+  exit 2
+  ;;
+esac

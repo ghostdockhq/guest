@@ -11,6 +11,7 @@ The module format, how modules are used, pinned and published:
 | [claude-sign-in](claude-sign-in/) | Installs Claude Code for the login user and signs it in with a claude.ai account. |
 | [google-chrome](google-chrome/) | Installs Google Chrome from Google, once a person accepts its terms. |
 | [claude-remote-control](claude-remote-control/) | Runs `claude remote-control` in a folder as a service of the login user. |
+| [claude-self-hosted-runner](claude-self-hosted-runner/) | Runs Claude Code's self-hosted runner as a service of the login user, with its environment key as a systemd credential. |
 | [desktop](desktop/) | Adds Ghostdock's desktop (XFCE in the browser, streamed by Selkies) to a Server, with its Desktop URL. The desktop image is built from it. |
 
 **Where they are published.** Each folder is published to Docker Hub as an OCI artifact,
