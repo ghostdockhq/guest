@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 1.1.0
+release: 1.1.1
 title: Claude self-hosted runner
 description: >-
   Runs Claude Code's self-hosted runner as a service of the VM's login user, so your claude.ai
@@ -38,11 +38,11 @@ requirements:
   - id: installed
     title: Claude Code with the self-hosted runner
     description: >-
-      Installs Claude Code for the login user, or updates one that has no self-hosted-runner
-      command yet (it came with Claude Code 2.1.352).
-    check: test -x "$HOME/.local/bin/claude" && "$HOME/.local/bin/claude" self-hosted-runner --help >/dev/null 2>&1
+      Installs Claude Code for the login user, or updates one whose self-hosted runner lacks a
+      flag the service uses (Claude Code 2.1.352 or later has them all), to its latest release.
+    check: sh "$GHOSTDOCK_MODULE_DIR/installed.sh"
     apply:
-      run: curl -fsSL https://claude.ai/install.sh | bash
+      run: curl -fsSL https://claude.ai/install.sh | bash -s latest
   - id: environment-key
     title: Environment key
     description: >-
