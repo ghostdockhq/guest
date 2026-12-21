@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 1.1.1
+release: 1.2.0
 title: Claude self-hosted runner
 description: >-
   Runs Claude Code's self-hosted runner as a service of the VM's login user, so your claude.ai
@@ -11,7 +11,7 @@ description: >-
   no message for 30 minutes (release-idle-minutes) gives its slot back and comes back on the next
   message, with its commits pushed and without what it had not committed. Once a session no longer
   runs here, root removes the Docker Compose stacks it started in its checkout (volumes stay) and
-  what they left there.
+  what they left there. The tools on its allow list run in auto mode without the classifier.
 with:
   capacity:
     title: Sessions at once
@@ -27,6 +27,14 @@ with:
       next message, in a new checkout: its commits are pushed first, changes it had not committed
       are lost.
     default: "30"
+  allow:
+    title: Tools allowed without a check
+    description: >-
+      Permission rules, comma-separated, added to the login user's ~/.claude/settings.json
+      permissions.allow, which the runner copies into each session (rules already there stay):
+      such a tool runs in auto mode without the classifier. mcp__<server> covers every tool of
+      that MCP server. Empty adds none.
+    default: Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Skill,Agent,mcp__claude-code-remote
 settings:
   # The runner asks Anthropic for work; nothing wakes a sleeping VM when a session is queued.
   idleStopMinutes: -1
@@ -54,6 +62,16 @@ requirements:
       name: CLAUDE_RUNNER_ENVIRONMENT_KEY
       secret: true
       as: credential
+  - id: allow-rules
+    title: Sessions may use their tools without asking
+    description: >-
+      The with value allow, added to permissions.allow in ~/.claude/settings.json, which each
+      session starts with: a tool on it runs in auto mode without the classifier. Rules you add
+      stay; none is removed.
+    dependsOn: [installed]
+    check: sh "$GHOSTDOCK_MODULE_DIR/allow.sh" check
+    apply:
+      run: sh "$GHOSTDOCK_MODULE_DIR/allow.sh" apply
   - id: service
     title: Self-hosted runner running
     description: >-
@@ -62,7 +80,7 @@ requirements:
       Beside it, the timer claude-self-hosted-runner-reap cleans up after sessions that no longer
       run here, once a minute, as root.
     user: root
-    dependsOn: [installed, environment-key]
+    dependsOn: [installed, environment-key, allow-rules]
     interval: 60
     check: sh "$GHOSTDOCK_MODULE_DIR/service.sh" check
     apply:
