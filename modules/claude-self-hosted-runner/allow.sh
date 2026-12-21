@@ -1,6 +1,7 @@
 #!/bin/sh
 # The with value allow (comma-separated permission rules) in the login user's
-# ~/.claude/settings.json permissions.allow: a tool on it runs in auto mode without the classifier.
+# ~/.claude/settings.json permissions.allow: a tool on it needs no permission prompt (in auto mode
+# the classifier still checks what it does).
 # The runner copies ~/.claude into each session's settings when the session starts, so the rules
 # reach every session. Added, never removed: the user's own rules and settings stay.
 #   check   every rule is there

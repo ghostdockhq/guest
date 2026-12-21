@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://docs.ghostdock.ai/schemas/requirements/module-v1.json
-release: 1.2.0
+release: 1.2.1
 title: Claude self-hosted runner
 description: >-
   Runs Claude Code's self-hosted runner as a service of the VM's login user, so your claude.ai
@@ -11,7 +11,7 @@ description: >-
   no message for 30 minutes (release-idle-minutes) gives its slot back and comes back on the next
   message, with its commits pushed and without what it had not committed. Once a session no longer
   runs here, root removes the Docker Compose stacks it started in its checkout (volumes stay) and
-  what they left there. The tools on its allow list run in auto mode without the classifier.
+  what they left there. The tools on its allow list need no permission prompt.
 with:
   capacity:
     title: Sessions at once
@@ -28,12 +28,13 @@ with:
       are lost.
     default: "30"
   allow:
-    title: Tools allowed without a check
+    title: Tools allowed without a prompt
     description: >-
       Permission rules, comma-separated, added to the login user's ~/.claude/settings.json
       permissions.allow, which the runner copies into each session (rules already there stay):
-      such a tool runs in auto mode without the classifier. mcp__<server> covers every tool of
-      that MCP server. Empty adds none.
+      Claude Code uses such a tool without a permission prompt. It is no bypass: in auto mode the
+      classifier still checks each action and may refuse a risky one. mcp__<server> covers every
+      tool of that MCP server. Empty adds none.
     default: Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Skill,Agent,mcp__claude-code-remote
 settings:
   # The runner asks Anthropic for work; nothing wakes a sleeping VM when a session is queued.
@@ -63,11 +64,11 @@ requirements:
       secret: true
       as: credential
   - id: allow-rules
-    title: Sessions may use their tools without asking
+    title: Sessions' allowed tools
     description: >-
       The with value allow, added to permissions.allow in ~/.claude/settings.json, which each
-      session starts with: a tool on it runs in auto mode without the classifier. Rules you add
-      stay; none is removed.
+      session starts with: a tool on it needs no permission prompt; the auto-mode classifier still
+      checks what it does. Rules you add stay; none is removed.
     dependsOn: [installed]
     check: sh "$GHOSTDOCK_MODULE_DIR/allow.sh" check
     apply:

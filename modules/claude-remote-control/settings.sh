@@ -8,8 +8,8 @@
 #                         of the VM for 15 minutes (https://docs.ghostdock.ai/vms/sleep), so it does not go to sleep
 #                         under a session that works. A hook that fails does nothing.
 #   check-allow, allow    ~/.claude/settings.json permissions.allow holds every rule of the with
-#                         value allow (comma-separated): a tool on it runs without the auto-mode
-#                         classifier or a question. Added, never removed: the user's own rules stay.
+#                         value allow (comma-separated): a tool on it needs no permission prompt
+#                         (the auto-mode classifier still checks what it does). Added, never removed: the user's own rules stay.
 # Each file is rewritten whole through a temporary file, keeping everything else in it.
 set -eu
 folder=$(sh "$GHOSTDOCK_MODULE_DIR/folder.sh")
